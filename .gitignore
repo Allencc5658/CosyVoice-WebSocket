@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local configuration
+.env
+!.env.example
+
+# Logs and runtime output
+logs/
+*.log
+output/
+outputs/
+results/
+tmp/
+temp/
+
+# Generated audio and test artifacts
+*.wav
+*.pcm
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.ulaw
+*.alaw
+
+# CosyVoice/model artifacts that should not be committed to this extension repo
+pretrained_models/
+models/
+checkpoints/
+weights/
+asset/
+third_party/
+cosyvoice/
+runtime/
+
+# Archives and large package artifacts
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+
+# OS/editor metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CosyVoice WebSocket客户端</title>
+    <!-- 添加favicon，使用emoji作为图标 -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎤</text></svg>">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+        }
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="50" cy="50" r="1" fill="white" opacity="0.1"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
+        }
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 1;
+        }
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            position: relative;
+            z-index: 1;
+        }
+        .main-content {
+            padding: 30px;
+        }
+        .form-group {
+            margin-bottom: 25px;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #374151;
+            font-size: 0.95rem;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            transform: translateY(-1px);
+        }
+        textarea {
+            height: 120px;
+            resize: vertical;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .input-icon {
+            position: relative;
+        }
+        .input-icon::before {
+            content: '🎤';
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            z-index: 1;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 14px 28px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            margin: 8px 5px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        button:hover::before {
+            left: 100%;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+        .btn-success:hover {
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+        .btn-danger:hover {
+            box-shadow: 0 10px 25px rgba(239, 68, 68, 0.3);
+        }
+        .status {
+            padding: 16px 20px;
+            margin: 20px 0;
+            border-radius: 12px;
+            font-weight: 600;
+            text-align: center;
+            font-size: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .status::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmer 2s infinite;
+        }
+        @keyframes shimmer {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+        .status.connected {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+        }
+        .status.disconnected {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+        }
+        .status.processing {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
+        }
+        .log {
+            background: #1f2937;
+            color: #f9fafb;
+            border-radius: 12px;
+            padding: 20px;
+            height: 250px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            margin-top: 30px;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.3);
+            border: 1px solid #374151;
+            /* 添加自动换行支持 */
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .log::-webkit-scrollbar {
+            width: 8px;
+        }
+        .log::-webkit-scrollbar-track {
+            background: #374151;
+            border-radius: 4px;
+        }
+        .log::-webkit-scrollbar-thumb {
+            background: #6b7280;
+            border-radius: 4px;
+        }
+        .log::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af;
+        }
+        .mode-specific {
+            display: none;
+            padding: 20px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 12px;
+            margin-top: 15px;
+            border: 1px solid #e2e8f0;
+        }
+        .mode-specific.active {
+            display: block;
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        audio {
+            width: 100%;
+            margin-top: 20px;
+            border-radius: 12px;
+            background: #f8fafc;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .progress {
+            width: 100%;
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 20px;
+            overflow: hidden;
+            margin: 15px 0;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+            border-radius: 20px;
+            position: relative;
+        }
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: progress-shine 2s infinite;
+        }
+        @keyframes progress-shine {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+            overflow: hidden;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+        }
+        .card-header {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            padding: 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .card-body {
+            padding: 20px;
+        }
+        .small-text {
+            font-size: 0.85rem;
+            color: #6b7280;
+            margin-top: 5px;
+            display: block;
+        }
+        .icon {
+            display: inline-block;
+            margin-right: 8px;
+            font-size: 1.1em;
+        }
+        .speed-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: #e5e7eb;
+            border-radius: 5px;
+            outline: none;
+            margin: 10px 0;
+        }
+        .speed-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+        }
+        .speed-value {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+        
+        /* 新增样式 - 音频控制 */
+        .audio-controls {
+            animation: slideIn 0.5s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .control-btn {
+            transition: all 0.3s ease !important;
+        }
+        
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        
+        .uploaded-audio-player {
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .stream-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #10b981;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎤 CosyVoice WebSocket</h1>
+            <div class="subtitle">智能语音合成系统 - 实时流式TTS服务</div>
+        </div>
+        
+        <div class="main-content">
+            <!-- 连接状态 -->
+            <div id="status" class="status disconnected">
+                <span class="icon">🔌</span> 未连接
+            </div>
+            
+            <!-- 连接控制卡片 -->
+            <div class="card">
+                <div class="card-header">
+                    <h3><span class="icon">🌐</span>服务器连接</h3>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="serverUri"><span class="icon">🔗</span>服务器地址:</label>
+                        <input type="text" id="serverUri" value="ws://localhost:8765" placeholder="ws://localhost:8765">
+                        <small class="small-text">
+                            💡 本地: ws://localhost:8765 | 局域网: ws://服务器IP:8765 | 公网: ws://domain.com/ws
+                        </small>
+                    </div>
+                    <button id="connectBtn" onclick="toggleConnection()">
+                        <span class="icon">🚀</span>连接服务器
+                    </button>
+                </div>
+            </div>
+        
+            <!-- 合成控制面板 -->
+            <div id="synthesisPanel" style="display: none;">
+                <!-- 合成模式卡片 -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3><span class="icon">🎵</span>语音合成控制台</h3>
+                    </div>
+                    <div class="card-body">
+                        <!-- 模式选择 -->
+                        <div class="form-group">
+                            <label for="mode"><span class="icon">⚙️</span>合成模式:</label>
+                            <select id="mode" onchange="switchMode()">
+                                <option value="sft">🎭 预训练音色 (SFT)</option>
+                                <option value="zero_shot">🎯 零样本克隆</option>
+                                <option value="cross_lingual">🌍 跨语种合成</option>
+                                <option value="instruct" title="注意：CosyVoice2模型不支持此模式">📝 指令控制 (⚠️ CosyVoice2不支持)</option>
+                            </select>
+                            <small class="small-text">⚠️ 指令控制模式仅支持CosyVoice v1模型</small>
+                        </div>
+                        
+                        <!-- 通用参数 -->
+                        <div class="form-group">
+                            <label for="ttsText"><span class="icon">📝</span>合成文本:</label>
+                            <div class="input-icon">
+                                <textarea id="ttsText" placeholder="请输入要合成的文本...">你好，我是智能语音合成系统，很高兴为您服务！</textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="speed"><span class="icon">⚡</span>语速控制:</label>
+                                <input type="range" id="speed" class="speed-slider" min="0.5" max="2.0" step="0.1" value="1.0" oninput="updateSpeedValue()">
+                                <span id="speedValue" class="speed-value">1.0x</span>
+                            </div>
+                            <div class="form-group">
+                                <label for="seed"><span class="icon">🎲</span>随机种子 (可选):</label>
+                                <input type="number" id="seed" placeholder="留空为随机，输入数字固定结果" min="0" max="2147483647">
+                                <small class="small-text">🎯 相同种子产生相同结果，留空则每次不同</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            
+                <!-- SFT模式参数 -->
+                <div id="sftParams" class="mode-specific active">
+                    <h4><span class="icon">🎭</span>预训练音色设置</h4>
+                    <div class="form-group">
+                        <label for="spkId"><span class="icon">👤</span>选择说话人:</label>
+                        <select id="spkId">
+                            <option value="中文女">🙋‍♀️ 中文女声</option>
+                            <option value="中文男">🙋‍♂️ 中文男声</option>
+                            <option value="英文女">👩‍🦱 英文女声</option>
+                            <option value="英文男">👨‍🦰 英文男声</option>
+                            <option value="日语男">🇯🇵 日语男声</option>
+                            <option value="粤语女">🇭🇰 粤语女声</option>
+                            <option value="韩语女">🇰🇷 韩语女声</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- 零样本克隆参数 -->
+                <div id="zeroShotParams" class="mode-specific">
+                    <h4><span class="icon">🎯</span>声音克隆设置</h4>
+                    <div class="form-group">
+                        <label for="promptText"><span class="icon">📄</span>提示文本:</label>
+                        <input type="text" id="promptText" placeholder="与提示音频内容一致的文本">
+                        <small class="small-text">💡 请输入与音频文件内容完全一致的文本</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="promptAudio"><span class="icon">🎵</span>提示音频文件:</label>
+                        <input type="file" id="promptAudio" accept="audio/*">
+                        <small class="small-text">🎧 支持格式：WAV, MP3, M4A（建议16kHz，时长3-10秒）</small>
+                    </div>
+                </div>
+                
+                <!-- 跨语种合成参数 -->
+                <div id="crossLingualParams" class="mode-specific">
+                    <h4><span class="icon">🌍</span>跨语种合成设置</h4>
+                    <div class="form-group">
+                        <label for="crossPromptAudio"><span class="icon">🎵</span>参考音频文件:</label>
+                        <input type="file" id="crossPromptAudio" accept="audio/*">
+                        <small class="small-text">🌐 上传任意语言的音频，系统将学习其音色特征</small>
+                    </div>
+                </div>
+                
+                <!-- 指令控制参数 -->
+                <div id="instructParams" class="mode-specific">
+                    <div style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+                        <h4 style="margin: 0; color: white;"><span class="icon">⚠️</span>模式不可用</h4>
+                        <p style="margin: 10px 0 0 0; font-size: 14px;">CosyVoice2模型不支持指令控制模式，请选择其他模式。</p>
+                    </div>
+                    <div style="opacity: 0.5; pointer-events: none;">
+                        <h4><span class="icon">📝</span>指令控制设置（已禁用）</h4>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="instructSpkId"><span class="icon">👤</span>基础说话人:</label>
+                                <select id="instructSpkId" disabled>
+                                    <option value="中文女">🙋‍♀️ 中文女声</option>
+                                    <option value="中文男">🙋‍♂️ 中文男声</option>
+                                    <option value="英文女">👩‍🦱 英文女声</option>
+                                    <option value="英文男">👨‍🦰 英文男声</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="instructText"><span class="icon">🎨</span>风格指令:</label>
+                                <input type="text" id="instructText" placeholder="此功能在CosyVoice2中不可用" disabled>
+                                <small class="small-text">🎭 描述希望的语音风格和情感</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            
+                <!-- 进度条 -->
+                <div class="progress" id="progressContainer" style="display: none;">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                
+                <!-- 控制按钮 -->
+                <div style="text-align: center; margin-top: 20px;">
+                    <button id="synthesizeBtn" class="btn-success" onclick="startSynthesis()">
+                        <span class="icon">🚀</span>开始合成
+                    </button>
+                    <button id="stopBtn" class="btn-danger" onclick="stopSynthesis()" style="display: none;">
+                        <span class="icon">⏹️</span>停止合成
+                    </button>
+                </div>
+                
+                <!-- 音频播放器 -->
+                <audio id="audioPlayer" controls style="display: none;"></audio>
+            </div>
+            
+            <!-- 日志输出卡片 -->
+            <div class="card">
+                <div class="card-header">
+                    <h3><span class="icon">📋</span>实时日志</h3>
+                </div>
+                <div class="card-body" style="padding: 0;">
+                    <div class="log" id="logOutput"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let websocket = null;
+        let isConnected = false;
+        let isReceiving = false;
+        let audioChunks = [];
+        let currentSessionId = null;
+        
+        // 流式播放相关
+        let audioContext = null;
+        let audioQueue = [];
+        let isPlaying = false;
+        let downloadAudioData = null;
+        let rawUlawData = null;  // 保存原始μ-law数据
+        let ulawWavData = null;  // 保存μ-law格式的WAV文件
+        let currentCodec = 'pcm';
+        let currentSampleRate = 24000;
+        let currentAudio = null;
+        let uploadedAudioBlob = null;
+        let gainNode = null;
+        let nextStartTime = 0;
+        
+        // μ-law解码器
+        let ulawDecoder = null;
+        
+        // 性能统计相关
+        let clientStartTime = 0;
+        let totalClientAudioDuration = 0;
+        let chunkCount = 0;
+
+        // UI元素
+        const statusElement = document.getElementById('status');
+        const connectBtn = document.getElementById('connectBtn');
+        const synthesisPanel = document.getElementById('synthesisPanel');
+        const logOutput = document.getElementById('logOutput');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const synthesizeBtn = document.getElementById('synthesizeBtn');
+        const stopBtn = document.getElementById('stopBtn');
+
+        // μ-law解码器类
+        class ULawDecoder {
+            constructor() {
+                this.ulawToLinear = this.buildULawTable();
+            }
+            
+            buildULawTable() {
+                // μ-law to linear PCM转换表
+                const table = new Int16Array(256);
+                
+                for (let i = 0; i < 256; i++) {
+                    let ulaw = i;
+                    
+                    // 反转符号位
+                    ulaw = ~ulaw;
+                    
+                    // 提取符号位
+                    const sign = (ulaw & 0x80) ? -1 : 1;
+                    
+                    // 提取指数和尾数
+                    const exponent = (ulaw >> 4) & 0x07;
+                    const mantissa = ulaw & 0x0F;
+                    
+                    // 计算线性值
+                    let linear;
+                    if (exponent === 0) {
+                        linear = (mantissa << 1) + 33;
+                    } else {
+                        linear = ((mantissa << 1) + 33) << (exponent + 2);
+                    }
+                    
+                    table[i] = sign * (linear - 33);
+                }
+                
+                return table;
+            }
+            
+            decode(ulawData) {
+                const pcmData = new Int16Array(ulawData.length);
+                for (let i = 0; i < ulawData.length; i++) {
+                    pcmData[i] = this.ulawToLinear[ulawData[i]];
+                }
+                return pcmData;
+            }
+        }
+
+        // 初始化μ-law解码器
+        function initULawDecoder() {
+            // 总是创建新的解码器实例，避免状态污染
+            ulawDecoder = new ULawDecoder();
+            console.log('μ-law解码器已重新初始化');
+        }
+
+        // 日志函数
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${message}\n`;
+            logOutput.textContent += logEntry;
+            logOutput.scrollTop = logOutput.scrollHeight;
+            
+            if (type === 'error') {
+                console.error(message);
+            } else {
+                console.log(message);
+            }
+        }
+
+        // 更新连接状态
+        function updateStatus(status, message) {
+            statusElement.className = `status ${status}`;
+            const icons = {
+                'connected': '✅',
+                'disconnected': '❌', 
+                'processing': '⏳'
+            };
+            statusElement.innerHTML = `<span class="icon">${icons[status] || '🔌'}</span> ${message}`;
+        }
+
+        // 切换连接
+        async function toggleConnection() {
+            if (isConnected) {
+                disconnect();
+            } else {
+                await connect();
+            }
+        }
+
+        // 连接到服务器
+        async function connect() {
+            const uri = document.getElementById('serverUri').value;
+            
+            try {
+                updateStatus('processing', '正在连接...');
+                log(`尝试连接到 ${uri}`);
+                
+                websocket = new WebSocket(uri);
+                
+                websocket.onopen = function(event) {
+                    log('WebSocket连接已建立');
+                };
+                
+                websocket.onmessage = function(event) {
+                    handleMessage(JSON.parse(event.data));
+                };
+                
+                websocket.onclose = function(event) {
+                    isConnected = false;
+                    updateStatus('disconnected', '连接已断开');
+                    connectBtn.innerHTML = '<span class="icon">🚀</span>连接服务器';
+                    synthesisPanel.style.display = 'none';
+                    log(`🔌 连接已断开: ${event.reason || '未知原因'}`);
+                };
+                
+                websocket.onerror = function(error) {
+                    log(`WebSocket错误: ${error}`, 'error');
+                    updateStatus('disconnected', '连接错误');
+                };
+                
+            } catch (error) {
+                log(`连接失败: ${error}`, 'error');
+                updateStatus('disconnected', '连接失败');
+            }
+        }
+
+        // 断开连接
+        function disconnect() {
+            if (websocket) {
+                websocket.close();
+                websocket = null;
+            }
+            isConnected = false;
+            updateStatus('disconnected', '未连接');
+            connectBtn.textContent = '连接';
+            synthesisPanel.style.display = 'none';
+        }
+
+        // 处理服务器消息
+        function handleMessage(data) {
+            console.log('收到服务器消息:', data);
+            
+            switch (data.type) {
+                case 'connection_established':
+                    isConnected = true;
+                    updateStatus('connected', `已连接到服务器 (ID: ${data.connection_id})`);
+                    connectBtn.innerHTML = '<span class="icon">🔌</span>断开连接';
+                    synthesisPanel.style.display = 'block';
+                    log(`🎉 连接建立成功，连接ID: ${data.connection_id}`);
+                    log(`📋 支持的模式: ${data.supported_modes.join(', ')}`);
+                    
+                    // 重置音频状态 - 确保每次连接都有干净的音频环境
+                    resetAudioState().then(() => {
+                        log('🎵 音频状态已重置');
+                    }).catch(err => {
+                        console.warn('音频状态重置失败:', err);
+                    });
+                    
+                    // 动态加载可用说话人列表
+                    if (data.available_speakers && data.available_speakers.length > 0) {
+                        updateSpeakersList(data.available_speakers);
+                        log(`🎭 加载到 ${data.available_speakers.length} 个说话人: ${data.available_speakers.join(', ')}`);
+                    } else {
+                        log(`⚠️ 未获取到说话人列表，使用默认选项`);
+                    }
+                    break;
+                    
+                case 'audio_chunk':
+                    handleAudioChunk(data);
+                    break;
+                    
+                case 'synthesis_complete':
+                    handleSynthesisComplete(data);
+                    break;
+                    
+                case 'status':
+                    // 处理状态消息
+                    if (data.status === 'processing') {
+                        log(`🔄 ${data.message || '正在处理...'}`);
+                    } else {
+                        log(`📋 状态: ${data.message || data.status}`);
+                    }
+                    break;
+                    
+                case 'error':
+                    log(`服务器错误 [${data.error_code}]: ${data.message}`, 'error');
+                    stopReceiving();
+                    
+                    // 如果是instruct模式不支持的错误，提示用户
+                    if (data.message && data.message.includes('inference_instruct is not implemented')) {
+                        log('❌ CosyVoice2模型不支持指令控制模式，请选择其他模式', 'error');
+                        // 自动切换到SFT模式
+                        document.getElementById('mode').value = 'sft';
+                        switchMode();
+                        log('🔄 已自动切换到预训练音色模式');
+                    }
+                    break;
+                    
+                case 'heartbeat':
+                    // 处理服务端心跳消息
+                    handleHeartbeat(data);
+                    break;
+                    
+                case 'queue_status':
+                    // 处理队列状态消息
+                    handleQueueStatus(data);
+                    break;
+                    
+                case 'server_shutdown':
+                    // 处理服务器关闭通知
+                    handleServerShutdown(data);
+                    break;
+                    
+                case 'pong':
+                    // 处理ping-pong响应
+                    handlePong(data);
+                    break;
+                    
+                default:
+                    log(`未知消息类型: ${data.type}`);
+            }
+        }
+
+        // 处理音频块 - 真正的流式播放
+        function handleAudioChunk(data) {
+            try {
+                // 获取音频格式信息
+                const codec = data.codec || 'pcm';
+                const sampleRate = data.sample_rate || 24000;
+                
+                // 解码base64音频数据
+                const audioBytes = atob(data.audio_data);
+                const audioArray = new Uint8Array(audioBytes.length);
+                for (let i = 0; i < audioBytes.length; i++) {
+                    audioArray[i] = audioBytes.charCodeAt(i);
+                }
+                
+                // 保存用于下载
+                audioChunks.push({data: audioArray, codec: codec, sampleRate: sampleRate});
+                
+                // 更新当前音频格式信息
+                currentCodec = codec;
+                currentSampleRate = sampleRate;
+                
+                chunkCount++;
+                
+                // 获取服务端提供的音频时长信息
+                const serverAudioDuration = data.audio_duration || 0;
+                
+                // 客户端独立计算音频时长
+                let numSamples, clientAudioDuration;
+                if (codec === 'ulaw') {
+                    // μ-law格式每个样本1字节
+                    numSamples = audioArray.length;
+                    clientAudioDuration = numSamples / sampleRate;
+                } else {
+                    // PCM格式每个样本2字节
+                    numSamples = audioArray.length / 2;
+                    clientAudioDuration = numSamples / sampleRate;
+                }
+                totalClientAudioDuration += clientAudioDuration;
+                
+                log(`🎵 接收音频块 ${data.chunk_id} (${codec.toUpperCase()}@${sampleRate}Hz)，大小: ${audioArray.length} 字节`);
+                log(`   服务端时长: ${serverAudioDuration.toFixed(3)}s，客户端时长: ${clientAudioDuration.toFixed(3)}s`);
+                
+                // 检查时长差异
+                if (Math.abs(serverAudioDuration - clientAudioDuration) > 0.001) {
+                    log(`⚠️ 时长不匹配 chunk ${data.chunk_id}: 服务端=${serverAudioDuration.toFixed(3)}s, 客户端=${clientAudioDuration.toFixed(3)}s`, 'error');
+                }
+                
+                // 第一个音频块时显示流式播放指示
+                if (data.chunk_id === 0) {
+                    log(`<span class="stream-indicator"></span>开始流式播放... (${codec.toUpperCase()}格式)`);
+                    // 如果是μ-law格式，初始化解码器
+                    if (codec === 'ulaw') {
+                        initULawDecoder();
+                    }
+                }
+                
+                // 立即播放音频块（真正的流式）
+                playAudioChunkImmediate(audioArray, data.chunk_id, codec, sampleRate);
+                
+                // 更新进度
+                const progress = Math.min((data.chunk_id + 1) * 10, 90);
+                progressBar.style.width = `${progress}%`;
+                
+            } catch (error) {
+                log(`❌ 处理音频块失败: ${error}`, 'error');
+            }
+        }
+
+        // 立即播放音频块（流式播放）
+        async function playAudioChunkImmediate(audioArray, chunkId, codec = 'pcm', sampleRate = 24000) {
+            try {
+                // 初始化AudioContext
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    gainNode = audioContext.createGain();
+                    gainNode.connect(audioContext.destination);
+                    log(`🎵 AudioContext已初始化，状态: ${audioContext.state}`);
+                }
+                
+                // 确保AudioContext处于running状态
+                if (audioContext.state === 'suspended') {
+                    await audioContext.resume();
+                    log(`🎵 AudioContext已恢复，状态: ${audioContext.state}`);
+                }
+                
+                // 解码音频数据
+                const audioBuffer = await decodeAudioData(audioArray, codec, sampleRate);
+                if (audioBuffer) {
+                    // 创建音频源
+                    const source = audioContext.createBufferSource();
+                    source.buffer = audioBuffer;
+                    source.connect(gainNode);
+                    
+                    // 计算播放时间，实现连续播放
+                    const currentTime = audioContext.currentTime;
+                    const startTime = Math.max(currentTime, nextStartTime);
+                    
+                    source.start(startTime);
+                    nextStartTime = startTime + audioBuffer.duration;
+                    
+                    log(`🔊 播放音频块 ${chunkId} (${codec.toUpperCase()})，时长: ${audioBuffer.duration.toFixed(2)}秒`);
+                }
+            } catch (error) {
+                log(`❌ 播放音频块失败: ${error}`, 'error');
+            }
+        }
+        
+        // 解码音频数据（支持PCM和μ-law格式）
+        async function decodeAudioData(audioArray, codec = 'pcm', sampleRate = 24000) {
+            try {
+                if (codec === 'ulaw') {
+                    // μ-law解码 - 确保解码器已初始化
+                    if (!ulawDecoder) {
+                        initULawDecoder();
+                        log(`🎵 μ-law解码器已重新初始化`);
+                    }
+                    return createULawAudioBuffer(audioArray, sampleRate);
+                } else {
+                    // 尝试直接解码（创建新的ArrayBuffer避免缓冲区重用问题）
+                    const newBuffer = new ArrayBuffer(audioArray.length);
+                    const newView = new Uint8Array(newBuffer);
+                    newView.set(audioArray);
+                    return await audioContext.decodeAudioData(newBuffer);
+                }
+            } catch (error) {
+                // 如果是PCM数据，需要手动创建AudioBuffer (这是正常流程)
+                try {
+                    log(`🔄 使用PCM解码器处理原始音频数据`, 'info');
+                    return createPCMAudioBuffer(audioArray, sampleRate);
+                } catch (pcmError) {
+                    log(`❌ 音频解码完全失败 - 直接解码: ${error.message}, PCM解码: ${pcmError.message}`, 'error');
+                    return null;
+                }
+            }
+        }
+        
+        // 为μ-law数据创建AudioBuffer
+        function createULawAudioBuffer(audioArray, sampleRate) {
+            // 确保解码器已初始化
+            if (!ulawDecoder) {
+                initULawDecoder();
+            }
+            
+            const numChannels = 1; // 单声道
+            const numSamples = audioArray.length;
+            
+            // 解码μ-law到16位PCM
+            const pcmData = ulawDecoder.decode(audioArray);
+            
+            if (!pcmData || pcmData.length !== numSamples) {
+                throw new Error(`μ-law解码失败: 期望${numSamples}样本，实际${pcmData ? pcmData.length : 0}样本`);
+            }
+            
+            const audioBuffer = audioContext.createBuffer(numChannels, numSamples, sampleRate);
+            const channelData = audioBuffer.getChannelData(0);
+            
+            // 转换16位PCM到float32
+            for (let i = 0; i < numSamples; i++) {
+                channelData[i] = pcmData[i] / 32768.0;
+            }
+            
+            log(`🎵 μ-law AudioBuffer已创建: ${numSamples}样本, ${sampleRate}Hz`);
+            return audioBuffer;
+        }
+        
+        // 为PCM数据创建AudioBuffer
+        function createPCMAudioBuffer(audioArray, sampleRate = 24000) {
+            const numChannels = 1; // 单声道
+            const numSamples = audioArray.length / 2; // 16位 = 2字节
+            
+            // 验证数据长度
+            if (audioArray.length % 2 !== 0) {
+                throw new Error(`PCM数据长度不是偶数: ${audioArray.length}`);
+            }
+            
+            const audioBuffer = audioContext.createBuffer(numChannels, numSamples, sampleRate);
+            const channelData = audioBuffer.getChannelData(0);
+            
+            // 转换16位PCM到float32 (小端字节序)
+            for (let i = 0; i < numSamples; i++) {
+                const byteIndex = i * 2;
+                // 小端字节序：低位在前
+                const sample = (audioArray[byteIndex]) | (audioArray[byteIndex + 1] << 8);
+                // 正确处理有符号16位整数
+                const signedSample = sample > 32767 ? sample - 65536 : sample;
+                channelData[i] = signedSample / 32768.0;
+            }
+            
+            log(`✅ PCM AudioBuffer已创建: ${numSamples}样本, ${sampleRate}Hz`);
+            return audioBuffer;
+        }
+
+        // 处理合成完成
+        function handleSynthesisComplete(data) {
+            // 客户端计算处理时长和RTF
+            const clientTotalDuration = (Date.now() - clientStartTime) / 1000;
+            const clientRTF = totalClientAudioDuration > 0 ? clientTotalDuration / totalClientAudioDuration : 0;
+            
+            log(`✅ 合成完成，会话ID: ${data.session_id}`);
+            log(`📊 总块数: ${data.total_chunks}，音频时长: ${data.total_audio_duration?.toFixed(2) || 'N/A'}秒`);
+            log(`🔄 服务端: 处理时间${data.total_duration?.toFixed(2) || 'N/A'}秒, RTF ${data.rtf?.toFixed(3) || 'N/A'}`);
+            log(`🔄 客户端: 处理时间${clientTotalDuration.toFixed(2)}秒, RTF ${clientRTF.toFixed(3)}`);
+            log(`📏 音频时长 - 服务端: ${data.total_audio_duration?.toFixed(2) || 'N/A'}秒, 客户端: ${totalClientAudioDuration.toFixed(2)}秒`);
+            
+            // 检查音频时长差异
+            if (data.total_audio_duration && Math.abs(data.total_audio_duration - totalClientAudioDuration) > 0.01) {
+                log(`⚠️ 总音频时长不匹配: 服务端=${data.total_audio_duration.toFixed(2)}秒, 客户端=${totalClientAudioDuration.toFixed(2)}秒`, 'error');
+            }
+            
+            // 显示性能统计摘要
+            log(`📈 性能摘要:`);
+            log(`   🎵 音频块数量: ${chunkCount}`);
+            log(`   ⏱️ 处理效率: ${data.rtf ? (data.rtf < 1 ? '快于实时' : data.rtf > 1 ? '慢于实时' : '等于实时') : '未知'}`);
+            log(`   📊 RTF对比: 服务端 ${data.rtf?.toFixed(3) || 'N/A'} vs 客户端 ${clientRTF.toFixed(3)}`);
+            
+            // 更新进度条到100%
+            progressBar.style.width = '100%';
+            
+            // 合并音频数据并创建下载功能
+            combineAndPlayAudio();
+            
+            stopReceiving();
+        }
+
+        // 合并音频数据并播放
+        // 创建下载链接和重播功能
+        function combineAndPlayAudio() {
+            try {
+                if (audioChunks.length === 0) {
+                    log(`⚠️ 没有音频数据可合并`);
+                    return;
+                }
+                
+                // 检查音频格式是否一致
+                const firstChunk = audioChunks[0];
+                const codec = firstChunk.codec;
+                const sampleRate = firstChunk.sampleRate;
+                
+                // 计算总长度
+                let totalLength = 0;
+                for (const chunk of audioChunks) {
+                    totalLength += chunk.data.length;
+                }
+                
+                // 合并所有块
+                const combinedArray = new Uint8Array(totalLength);
+                let offset = 0;
+                for (const chunk of audioChunks) {
+                    combinedArray.set(chunk.data, offset);
+                    offset += chunk.data.length;
+                }
+                
+                // 根据格式创建适当的音频文件
+                let wavData, mimeType;
+                if (codec === 'ulaw') {
+                    // 保存原始μ-law数据供下载
+                    rawUlawData = new Blob([combinedArray], { type: 'application/octet-stream' });
+                    
+                    // 创建μ-law格式的WAV文件（保持μ-law编码）
+                    const ulawWavBuffer = createUlawWavFile(combinedArray, sampleRate, 1);
+                    ulawWavData = new Blob([ulawWavBuffer], { type: 'audio/wav' });
+                    
+                    // 调试：检查文件大小
+                    console.log(`🔍 调试文件大小: 原始μ-law=${combinedArray.length} bytes, WAV头部=${ulawWavBuffer.byteLength - combinedArray.length} bytes, μ-law WAV=${ulawWavBuffer.byteLength} bytes`);
+                    
+                    // 对于播放，解码为PCM再创建WAV
+                    if (!ulawDecoder) {
+                        initULawDecoder();
+                    }
+                    const pcmData = ulawDecoder.decode(combinedArray);
+                    const pcmBytes = new Uint8Array(pcmData.buffer);
+                    wavData = createWavFile(pcmBytes, sampleRate, 1, 16);
+                    mimeType = 'audio/wav';
+                    log(`📞 合并μ-law音频: 原始=${combinedArray.length} bytes, PCM=${pcmBytes.length} bytes, μ-law WAV=${ulawWavData.size} bytes`);
+                } else {
+                    // 标准PCM格式
+                    rawUlawData = null; // 清空原始数据
+                    ulawWavData = null; // 清空μ-law WAV数据
+                    wavData = createWavFile(combinedArray, sampleRate, 1, 16);
+                    mimeType = 'audio/wav';
+                }
+                
+                downloadAudioData = new Blob([wavData], { type: mimeType });
+                const audioUrl = URL.createObjectURL(downloadAudioData);
+                
+                // 设置音频播放器（用于重播完整音频）
+                audioPlayer.src = audioUrl;
+                audioPlayer.style.display = 'block';
+                audioPlayer.load();
+                
+                // 创建下载和重播按钮
+                createAudioControls();
+                
+                log(`💾 音频已生成 (${codec.toUpperCase()}@${sampleRate}Hz)，大小: ${(downloadAudioData.size / 1024).toFixed(2)} KB`);
+                
+            } catch (error) {
+                log(`❌ 音频合并失败: ${error}`, 'error');
+            }
+        }
+        
+        // 创建音频控制按钮
+        function createAudioControls() {
+            const logContainer = document.getElementById('logOutput').parentElement;
+            
+            // 移除旧的控制按钮
+            const oldControls = logContainer.querySelector('.audio-controls');
+            if (oldControls) oldControls.remove();
+            
+            // 创建控制容器
+            const controlsContainer = document.createElement('div');
+            controlsContainer.className = 'audio-controls';
+            controlsContainer.style.cssText = `
+                margin: 10px 0;
+                padding: 10px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                border-radius: 8px;
+                text-align: center;
+            `;
+            
+            // 重播按钮
+            const replayBtn = document.createElement('button');
+            replayBtn.textContent = '🔄 重播完整音频';
+            replayBtn.className = 'control-btn';
+            replayBtn.onclick = () => {
+                audioPlayer.currentTime = 0;
+                audioPlayer.play();
+            };
+            
+            // 下载按钮
+            const downloadBtn = document.createElement('button');
+            downloadBtn.textContent = '💾 下载PCM-WAV文件';
+            downloadBtn.className = 'control-btn';
+            downloadBtn.onclick = downloadGeneratedAudio;
+            
+            // μ-law WAV下载按钮（仅μ-law时显示）
+            const downloadUlawWavBtn = document.createElement('button');
+            downloadUlawWavBtn.textContent = '💾 下载μ-law-WAV文件';
+            downloadUlawWavBtn.className = 'control-btn';
+            downloadUlawWavBtn.onclick = downloadUlawWavFile;
+            downloadUlawWavBtn.style.display = (currentCodec === 'ulaw' && ulawWavData) ? 'inline-block' : 'none';
+            
+            // 原始格式下载按钮（仅μ-law时显示）
+            const downloadRawBtn = document.createElement('button');
+            downloadRawBtn.textContent = '💾 下载原始μ-law文件';
+            downloadRawBtn.className = 'control-btn';
+            downloadRawBtn.onclick = downloadRawUlawFile;
+            downloadRawBtn.style.display = (currentCodec === 'ulaw' && rawUlawData) ? 'inline-block' : 'none';
+            
+            // 停止按钮
+            const stopBtn = document.createElement('button');
+            stopBtn.textContent = '⏹️ 停止播放';
+            stopBtn.className = 'control-btn';
+            stopBtn.onclick = () => {
+                audioPlayer.pause();
+                audioPlayer.currentTime = 0;
+                // 停止流式播放
+                if (audioContext) {
+                    audioContext.suspend();
+                }
+            };
+            
+            // 按钮样式
+            const btnStyle = `
+                margin: 5px;
+                padding: 8px 16px;
+                background: rgba(255,255,255,0.2);
+                color: white;
+                border: none;
+                border-radius: 5px;
+                cursor: pointer;
+                font-size: 14px;
+                transition: all 0.3s ease;
+            `;
+            
+            [replayBtn, downloadBtn, downloadUlawWavBtn, downloadRawBtn, stopBtn].forEach(btn => {
+                btn.style.cssText = btnStyle;
+                btn.onmouseover = () => btn.style.background = 'rgba(255,255,255,0.3)';
+                btn.onmouseout = () => btn.style.background = 'rgba(255,255,255,0.2)';
+            });
+            
+            controlsContainer.appendChild(replayBtn);
+            controlsContainer.appendChild(downloadBtn);
+            if (downloadUlawWavBtn.style.display !== 'none') {
+                controlsContainer.appendChild(downloadUlawWavBtn);
+            }
+            if (downloadRawBtn.style.display !== 'none') {
+                controlsContainer.appendChild(downloadRawBtn);
+            }
+            controlsContainer.appendChild(stopBtn);
+            logContainer.appendChild(controlsContainer);
+        }
+        
+        // 下载μ-law格式的WAV文件
+        function downloadUlawWavFile() {
+            if (!ulawWavData) {
+                log('❌ 没有μ-law WAV数据可下载');
+                return;
+            }
+            
+            const url = URL.createObjectURL(ulawWavData);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cosyvoice_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}_ulaw_${currentSampleRate}hz.wav`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            log(`📥 开始下载μ-law WAV文件: ${a.download} (${(ulawWavData.size / 1024).toFixed(2)} KB) - 包含μ-law编码的WAV容器`);
+        }
+        
+        // 下载原始μ-law文件
+        function downloadRawUlawFile() {
+            if (!rawUlawData) {
+                log('❌ 没有原始μ-law数据可下载');
+                return;
+            }
+            
+            const url = URL.createObjectURL(rawUlawData);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cosyvoice_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}_${currentSampleRate}hz.ulaw`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            log(`📥 开始下载原始μ-law文件: ${a.download} (${(rawUlawData.size / 1024).toFixed(2)} KB)`);
+        }
+        
+        // 下载生成的音频
+        function downloadGeneratedAudio() {
+            if (!downloadAudioData) return;
+            
+            const url = URL.createObjectURL(downloadAudioData);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cosyvoice_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.wav`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            log(`📥 开始下载: ${a.download}`);
+        }
+
+        // 创建WAV文件
+        function createWavFile(audioData, sampleRate, channels, bitsPerSample) {
+            const buffer = new ArrayBuffer(44 + audioData.length);
+            const view = new DataView(buffer);
+            
+            // WAV header
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+            
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + audioData.length, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, channels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * channels * bitsPerSample / 8, true);
+            view.setUint16(32, channels * bitsPerSample / 8, true);
+            view.setUint16(34, bitsPerSample, true);
+            writeString(36, 'data');
+            view.setUint32(40, audioData.length, true);
+            
+            // 复制音频数据
+            const audioView = new Uint8Array(buffer, 44);
+            audioView.set(audioData);
+            
+            return buffer;
+        }
+
+        // 创建μ-law格式的WAV文件（包含μ-law数据但使用WAV容器）
+        function createUlawWavFile(ulawData, sampleRate, channels = 1) {
+            const buffer = new ArrayBuffer(44 + ulawData.length);
+            const view = new DataView(buffer);
+            
+            // WAV header with μ-law format
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+            
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + ulawData.length, true);  // 文件大小
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);                   // fmt chunk大小
+            view.setUint16(20, 7, true);                    // 音频格式：7 = μ-law
+            view.setUint16(22, channels, true);             // 声道数
+            view.setUint32(24, sampleRate, true);           // 采样率
+            view.setUint32(28, sampleRate * channels, true); // 字节率（μ-law每样本1字节）
+            view.setUint16(32, channels, true);             // 块对齐（μ-law每样本1字节）
+            view.setUint16(34, 8, true);                    // 位深度：8位（μ-law）
+            writeString(36, 'data');
+            view.setUint32(40, ulawData.length, true);      // 数据大小
+            
+            // 复制μ-law音频数据
+            const audioView = new Uint8Array(buffer, 44);
+            audioView.set(ulawData);
+            
+            return buffer;
+        }
+
+        // 开始合成
+        async function startSynthesis() {
+            console.log('开始合成函数被调用');
+            
+            if (!isConnected) {
+                log('请先连接到服务器', 'error');
+                return;
+            }
+            
+            const mode = document.getElementById('mode').value;
+            const ttsText = document.getElementById('ttsText').value.trim();
+            const speed = parseFloat(document.getElementById('speed').value);
+            const seedValue = document.getElementById('seed').value.trim();
+            
+            console.log('合成参数:', { mode, ttsText, speed, seedValue });
+            
+            if (!ttsText) {
+                log('请输入要合成的文本', 'error');
+                return;
+            }
+            
+            // 检查CosyVoice2是否支持instruct模式
+            if (mode === 'instruct') {
+                log('⚠️ 警告：CosyVoice2模型不支持指令控制模式，请选择其他模式', 'error');
+                return;
+            }
+            
+            // 重置音频状态 - 这很重要，防止页面刷新后的音频问题
+            await resetAudioState();
+            
+            // 重置状态和统计
+            audioChunks = [];
+            downloadAudioData = null;
+            rawUlawData = null;
+            ulawWavData = null;
+            currentCodec = 'pcm';
+            currentSampleRate = 24000;
+            nextStartTime = 0;
+            clientStartTime = Date.now();
+            totalClientAudioDuration = 0;
+            chunkCount = 0;
+            
+            audioPlayer.style.display = 'none';
+            progressContainer.style.display = 'block';
+            progressBar.style.width = '0%';
+            isReceiving = true;
+            
+            // 确保AudioContext状态正确
+            if (audioContext) {
+                audioContext.resume(); // 确保context是激活的
+            }
+            
+            // 移除旧的音频控制按钮
+            const oldControls = document.getElementById('logOutput').parentElement.querySelector('.audio-controls');
+            if (oldControls) oldControls.remove();
+            synthesizeBtn.style.display = 'none';
+            stopBtn.style.display = 'inline-block';
+            
+            try {
+                let request = {
+                    type: mode,
+                    session_id: `${mode}_${Date.now()}`,
+                    tts_text: ttsText,
+                    stream: true,
+                    speed: speed
+                };
+                
+                // 添加种子参数（如果提供）
+                if (seedValue) {
+                    request.seed = parseInt(seedValue);
+                    log(`🎲 使用固定种子: ${seedValue}`);
+                } else {
+                    log('🎲 使用随机种子');
+                }
+                
+                currentSessionId = request.session_id;
+                
+                // 根据模式添加特定参数
+                if (mode === 'sft') {
+                    request.spk_id = document.getElementById('spkId').value;
+                } else if (mode === 'zero_shot') {
+                    const promptText = document.getElementById('promptText').value.trim();
+                    const promptAudioFile = document.getElementById('promptAudio').files[0];
+                    
+                    if (!promptText || !promptAudioFile) {
+                        log('零样本模式需要提示文本和音频文件', 'error');
+                        stopReceiving();
+                        return;
+                    }
+                    
+                    request.prompt_text = promptText;
+                    request.prompt_audio = await fileToBase64(promptAudioFile);
+                    
+                } else if (mode === 'cross_lingual') {
+                    const promptAudioFile = document.getElementById('crossPromptAudio').files[0];
+                    
+                    if (!promptAudioFile) {
+                        log('跨语种模式需要提示音频文件', 'error');
+                        stopReceiving();
+                        return;
+                    }
+                    
+                    request.prompt_audio = await fileToBase64(promptAudioFile);
+                    
+                } else if (mode === 'instruct') {
+                    const instructText = document.getElementById('instructText').value.trim();
+                    
+                    if (!instructText) {
+                        log('指令模式需要指令文本', 'error');
+                        stopReceiving();
+                        return;
+                    }
+                    
+                    request.spk_id = document.getElementById('instructSpkId').value;
+                    request.instruct_text = instructText;
+                }
+                
+                // 发送请求
+                websocket.send(JSON.stringify(request));
+                log(`🚀 发送${mode}合成请求: ${ttsText.substring(0, 50)}...`);
+                log(`⏱️ 开始计时，等待服务端响应...`);
+                
+            } catch (error) {
+                log(`合成请求失败: ${error}`, 'error');
+                stopReceiving();
+            }
+        }
+
+        // 停止合成
+        function stopSynthesis() {
+            isReceiving = false;
+            stopReceiving();
+            log('用户停止了合成');
+        }
+
+        // 停止接收状态
+        function stopReceiving() {
+            isReceiving = false;
+            progressContainer.style.display = 'none';
+            synthesizeBtn.style.display = 'inline-block';
+            stopBtn.style.display = 'none';
+            currentSessionId = null;
+        }
+
+        // 文件转base64
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const arrayBuffer = reader.result;
+                    const bytes = new Uint8Array(arrayBuffer);
+                    let binary = '';
+                    for (let i = 0; i < bytes.length; i++) {
+                        binary += String.fromCharCode(bytes[i]);
+                    }
+                    resolve(btoa(binary));
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        // 切换模式
+        function switchMode() {
+            const mode = document.getElementById('mode').value;
+            
+            // 隐藏所有模式特定参数
+            const modeParams = document.querySelectorAll('.mode-specific');
+            modeParams.forEach(param => param.classList.remove('active'));
+            
+            // 显示当前模式的参数
+            const currentParams = document.getElementById(`${mode === 'zero_shot' ? 'zeroShot' : mode === 'cross_lingual' ? 'crossLingual' : mode}Params`);
+            if (currentParams) {
+                currentParams.classList.add('active');
+            }
+        }
+
+        // 更新语速显示
+        function updateSpeedValue() {
+            const speed = document.getElementById('speed').value;
+            document.getElementById('speedValue').textContent = speed + 'x';
+        }
+        
+        // 动态更新说话人列表
+        function updateSpeakersList(availableSpeakers) {
+            const spkSelect = document.getElementById('spkId');
+            const instructSpkSelect = document.getElementById('instructSpkId');
+            
+            // 清空现有选项
+            spkSelect.innerHTML = '';
+            instructSpkSelect.innerHTML = '';
+            
+            // 说话人显示名称映射
+            const speakerDisplayNames = {
+                '中文女': '🙋‍♀️ 中文女声',
+                '中文男': '🙋‍♂️ 中文男声', 
+                '英文女': '👩‍🦱 英文女声',
+                '英文男': '👨‍🦰 英文男声',
+                '日语男': '🇯🇵 日语男声',
+                '粤语女': '🇭🇰 粤语女声',
+                '韩语女': '🇰🇷 韩语女声'
+            };
+            
+            // 添加可用说话人选项
+            availableSpeakers.forEach((speakerId, index) => {
+                const displayName = speakerDisplayNames[speakerId] || `🎭 ${speakerId}`;
+                
+                // SFT模式选择器
+                const option1 = document.createElement('option');
+                option1.value = speakerId;
+                option1.textContent = displayName;
+                if (index === 0) option1.selected = true; // 默认选择第一个
+                spkSelect.appendChild(option1);
+                
+                // Instruct模式选择器
+                const option2 = document.createElement('option');
+                option2.value = speakerId;
+                option2.textContent = displayName;
+                if (index === 0) option2.selected = true; // 默认选择第一个
+                instructSpkSelect.appendChild(option2);
+            });
+            
+            log(`🎭 说话人列表已更新，共 ${availableSpeakers.length} 个选项`);
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', async function() {
+            log('🎵 CosyVoice WebSocket客户端已启动');
+            log('💡 请连接到WebSocket服务器开始语音合成');
+            
+            // 重置音频相关状态，避免页面刷新后的问题
+            await resetAudioState();
+            
+            switchMode(); // 初始化模式显示
+            
+            // 添加文件上传事件监听
+            setupFileUploadListeners();
+        });
+        
+        // 重置音频状态（解决刷新后杂音问题）
+        async function resetAudioState() {
+            console.log('🔄 开始重置音频状态...');
+            
+            try {
+                // 重置AudioContext相关
+                if (audioContext) {
+                    // 停止所有正在播放的音频
+                    try {
+                        await audioContext.suspend();
+                        await audioContext.close();
+                    } catch (err) {
+                        console.warn('关闭AudioContext时出错:', err);
+                    }
+                    audioContext = null;
+                }
+                gainNode = null;
+                nextStartTime = 0;
+                
+                // 重置μ-law解码器，确保下次使用时是新实例
+                ulawDecoder = null;
+                
+                // 重置音频数据
+                audioChunks = [];
+                downloadAudioData = null;
+                rawUlawData = null;
+                ulawWavData = null;
+                currentCodec = 'pcm';
+                currentSampleRate = 24000;
+                
+                log('✅ 音频状态已完全重置，避免刷新后的音频问题');
+                
+            } catch (error) {
+                console.error('重置音频状态时出错:', error);
+                log('⚠️ 音频状态重置时发生错误，但已尽力清理', 'error');
+            }
+        }
+        
+        // 设置文件上传监听器
+        function setupFileUploadListeners() {
+            const promptAudio = document.getElementById('promptAudio');
+            const crossPromptAudio = document.getElementById('crossPromptAudio');
+            
+            if (promptAudio) {
+                promptAudio.addEventListener('change', handleAudioUpload);
+            }
+            
+            if (crossPromptAudio) {
+                crossPromptAudio.addEventListener('change', handleAudioUpload);
+            }
+        }
+        
+        // 处理音频文件上传
+        function handleAudioUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            log(`📁 上传文件: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`);
+            
+            // 保存文件引用
+            uploadedAudioBlob = file;
+            
+            // 创建播放控件
+            createUploadedAudioPlayer(file, event.target.id);
+        }
+        
+        // 创建上传音频的播放器
+        function createUploadedAudioPlayer(file, inputId) {
+            const container = document.getElementById(inputId).parentNode;
+            
+            // 移除旧的播放器
+            const oldPlayer = container.querySelector('.uploaded-audio-player');
+            if (oldPlayer) oldPlayer.remove();
+            
+            // 创建播放器容器
+            const playerContainer = document.createElement('div');
+            playerContainer.className = 'uploaded-audio-player';
+            playerContainer.style.cssText = `
+                margin-top: 10px;
+                padding: 10px;
+                background: rgba(255,255,255,0.1);
+                border-radius: 5px;
+                border: 1px solid rgba(255,255,255,0.2);
+            `;
+            
+            // 创建音频元素
+            const audio = document.createElement('audio');
+            audio.controls = true;
+            audio.style.width = '100%';
+            audio.src = URL.createObjectURL(file);
+            
+            // 创建文件信息
+            const fileInfo = document.createElement('div');
+            fileInfo.style.cssText = `
+                font-size: 12px;
+                color: #333333;
+                margin-bottom: 5px;
+            `;
+            fileInfo.textContent = `📎 ${file.name} • ${(file.size / 1024).toFixed(2)} KB • ${file.type}`;
+            
+            // 组装播放器
+            playerContainer.appendChild(fileInfo);
+            playerContainer.appendChild(audio);
+            container.appendChild(playerContainer);
+            
+            log(`🎧 音频文件已加载，可以预览播放`);
+        }
+
+        // 处理心跳消息
+        function handleHeartbeat(data) {
+            // 记录心跳信息，但不显示在日志中（避免刷屏）
+            console.log('收到服务器心跳:', data);
+            
+            // 可以在这里更新连接状态或显示服务器信息
+            if (data.server_info) {
+                document.title = `CosyVoice客户端 - ${data.server_info.active_connections || 0}个连接`;
+            }
+        }
+
+        // 处理队列状态消息
+        function handleQueueStatus(data) {
+            const queueInfo = data.queue_info || {};
+            log(`📊 队列状态: 等待${queueInfo.pending || 0}个，处理中${queueInfo.processing || 0}个`);
+            
+            // 可以在界面上显示队列状态
+            const statusElement = document.querySelector('.connection-status');
+            if (statusElement && queueInfo.pending > 0) {
+                statusElement.textContent += ` (队列: ${queueInfo.pending})`;
+            }
+        }
+
+        // 处理服务器关闭通知
+        function handleServerShutdown(data) {
+            log('⚠️ 服务器即将关闭，请保存工作', 'error');
+            
+            // 提醒用户
+            if (data.message) {
+                alert(`服务器通知: ${data.message}`);
+            }
+            
+            // 自动断开连接
+            setTimeout(() => {
+                disconnect();
+                log('🔌 因服务器关闭已自动断开连接');
+            }, 1000);
+        }
+
+        // 处理Pong响应消息
+        function handlePong(data) {
+            console.log('收到Pong响应:', data);
+            
+            // 可以用于计算网络延迟
+            if (data.timestamp) {
+                const latency = Date.now() - data.timestamp;
+                console.log(`网络延迟: ${latency}ms`);
+            }
+        }
+    </script>
+</body>
+</html>

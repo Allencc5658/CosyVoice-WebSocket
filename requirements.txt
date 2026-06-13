@@ -1,0 +1,5 @@
+# WebSocket extension dependencies.
+# Install the upstream CosyVoice requirements first, then install this file.
+
+websockets>=10.0,<13.0
+numpy>=1.21.0

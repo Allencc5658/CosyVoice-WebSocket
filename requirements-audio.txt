@@ -1,0 +1,4 @@
+# Optional dependencies for real-time audio playback in client.py.
+
+pyaudio>=0.2.11
+sounddevice>=0.4.4
